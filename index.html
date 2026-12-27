@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Кабінет учня — НМТ-2027</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #111827;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 24px 16px 64px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+      margin-bottom: 16px;
+    }
+    h1, h2, h3 { margin: 0 0 12px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    input[type="email"], input[type="password"], input[type="text"] {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 14px; margin-bottom: 12px;
+    }
+    button {
+      background: var(--accent); color: #06202a; border: 0; border-radius: 8px;
+      padding: 10px 16px; font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button.ok { background: var(--ok); color: #052e16; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .test-item {
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
+      border: 1px solid var(--border); background: var(--panel-2); border-radius: 10px;
+      padding: 14px 16px; margin-bottom: 10px;
+    }
+    .timer-bar {
+      position: sticky; top: 10px; z-index: 20;
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
+      background: #0b1324; border: 1px solid var(--accent); border-radius: 12px; padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .timer { font-weight: 700; font-size: 18px; color: var(--warn); font-variant-numeric: tabular-nums; }
+    .q-card {
+      border: 1px solid var(--border); background: var(--panel-2); border-radius: 10px;
+      padding: 16px; margin-bottom: 14px;
+    }
+    .q-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px;
+      background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+    }
+    .opt-row {
+      display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid transparent; cursor: pointer; margin-bottom: 6px;
+    }
+    .opt-row:hover { background: rgba(56, 189, 248, 0.08); border-color: var(--border); }
+    .opt-row input { width: auto; margin: 3px 0 0; }
+    .q-img { max-width: 100%; max-height: 320px; border-radius: 8px; margin: 10px 0; display: block; }
+    .status { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 14px; display: none; }
+    .status.show { display: block; }
+    .status.ok { background: rgba(34,197,94,.15); border: 1px solid var(--ok); color: #bbf7d0; }
+    .status.err { background: rgba(239,68,68,.15); border: 1px solid var(--err); color: #fecaca; }
+    .review-ok { border-left: 4px solid var(--ok); padding-left: 12px; margin-top: 8px; }
+    .review-err { border-left: 4px solid var(--err); padding-left: 12px; margin-top: 8px; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <strong>Кабінет учня • НМТ-2027</strong>
+        <div id="studentInfo" class="muted">Не авторизовано</div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <a href="admin.html" style="color:var(--accent); text-decoration:none; font-size:13px;">Панель вчителя</a>
+        <button id="logoutBtn" class="secondary hidden" type="button">Вийти</button>
+      </div>
+    </div>
+
+    <div id="statusBox" class="status"></div>
+
+    <!-- Вхід без реєстрації -->
+    <div id="authSection" class="card" style="max-width:420px; margin:40px auto;">
+      <h2>Вхід у платформу</h2>
+      <p class="muted">Реєстрація вимкнена. Використовуйте обліковий запис, який надав викладач.</p>
+      <form id="loginForm">
+        <label for="email">Email</label>
+        <input id="email" type="email" required autocomplete="username" />
+        <label for="password">Пароль</label>
+        <input id="password" type="password" required autocomplete="current-password" />
+        <button type="submit" style="width:100%;">Увійти</button>
+      </form>
+    </div>
+
+    <!-- Список призначених тестів -->
+    <div id="testsSection" class="card hidden">
+      <h2>Призначені тести</h2>
+      <div id="testsList"></div>
+    </div>
+
+    <!-- Проходження тесту -->
+    <div id="runnerSection" class="hidden">
+      <div class="timer-bar">
+        <div>
+          <strong id="activeTestTitle">Тест</strong>
+          <div id="activeTestMeta" class="muted"></div>
+        </div>
+        <div style="display:flex; gap:14px; align-items:center;">
+          <div id="timerDisplay" class="timer hidden">00:00</div>
+          <button id="submitTestBtn" class="ok" type="button">Завершити тест</button>
+        </div>
+      </div>
+
+      <div id="questionsContainer"></div>
+    </div>
+
+    <!-- Результат -->
+    <div id="resultSection" class="card hidden">
+      <h2>Результат тестування</h2>
+      <p id="resultSummary" style="font-size:18px; font-weight:700;"></p>
+      <div id="reviewContainer"></div>
+      <div style="margin-top:16px;">
+        <button id="backToTestsBtn" class="secondary" type="button">Повернутися до списку тестів</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Замініть на ваші дані з Supabase -> Settings -> API
+    const SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co";
+    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentUser = null;
+    let activeAttemptId = null;
+    let activeTest = null;
+    let activeQuestions = [];
+    let answersState = {}; // qId -> index | number[] | string
+    let timerInterval = null;
+    let isSubmitting = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function showStatus(msg, type = "ok") {
+      const box = $("statusBox");
+      box.textContent = msg;
+      box.className = `status show ${type}`;
+    }
+
+    function clearStatus() {
+      $("statusBox").className = "status";
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function normalizeText(val) {
+      return String(val ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    async function checkSession() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session?.user) {
+        showAuth();
+        return;
+      }
+      currentUser = session.user;
+      $("studentInfo").textContent = currentUser.email;
+      $("logoutBtn").classList.remove("hidden");
+      $("authSection").classList.add("hidden");
+      $("runnerSection").classList.add("hidden");
+      $("resultSection").classList.add("hidden");
+      $("testsSection").classList.remove("hidden");
+      await loadAssignedTests();
+    }
+
+    function showAuth() {
+      stopTimer();
+      currentUser = null;
+      $("studentInfo").textContent = "Не авторизовано";
+      $("logoutBtn").classList.add("hidden");
+      $("testsSection").classList.add("hidden");
+      $("runnerSection").classList.add("hidden");
+      $("resultSection").classList.add("hidden");
+      $("authSection").classList.remove("hidden");
+    }
+
+    $("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearStatus();
+      const { error } = await sb.auth.signInWithPassword({
+        email: $("email").value.trim(),
+        password: $("password").value
+      });
+      if (error) return showStatus(error.message, "err");
+      await checkSession();
+    });
+
+    $("logoutBtn").addEventListener("click", async () => {
+      await sb.auth.signOut();
+      showAuth();
+    });
+
+    async function loadAssignedTests() {
+      $("testsList").innerHTML = `<p class="muted">Завантаження...</p>`;
+
+      const { data: assignments, error: aErr } = await sb
+        .from("test_assignments")
+        .select("test_id, tests(*)")
+        .eq("student_id", currentUser.id);
+
+      if (aErr) return showStatus(aErr.message, "err");
+
+      const { data: attempts, error: attErr } = await sb
+        .from("attempts_v2")
+        .select("id, test_id, score, max_score, finished_at")
+        .eq("user_id", currentUser.id);
+
+      if (attErr) return showStatus(attErr.message, "err");
+
+      const tests = (assignments || [])
+        .map((x) => x.tests)
+        .filter((t) => t && t.is_published);
+
+      if (!tests.length) {
+        $("testsList").innerHTML = `<p class="muted">Наразі призначених тестів немає.</p>`;
+        return;
+      }
+
+      const now = Date.now();
+      $("testsList").innerHTML = tests.map((t) => {
+        const userAttempts = (attempts || []).filter((a) => a.test_id === t.id);
+        const finishedCount = userAttempts.filter((a) => a.finished_at).length;
+        const startsOk = !t.starts_at || now >= new Date(t.starts_at).getTime();
+        const endsOk = !t.ends_at || now <= new Date(t.ends_at).getTime();
+        const attemptsLeft = finishedCount < (t.max_attempts || 1);
+        const canStart = startsOk && endsOk && attemptsLeft;
+
+        let reason = "";
+        if (!startsOk) reason = `Відкриється: ${new Date(t.starts_at).toLocaleString("uk-UA")}`;
+        else if (!endsOk) reason = `Доступ закрито (${new Date(t.ends_at).toLocaleString("uk-UA")})`;
+        else if (!attemptsLeft) reason = "Ліміт спроб вичерпано";
+
+        const bestScore = userAttempts.length
+          ? Math.max(...userAttempts.map((a) => Number(a.score || 0)))
+          : null;
+
+        return `
+          <div class="test-item">
+            <div>
+              <strong>${escapeHtml(t.title)}</strong>
+              <div class="muted">${escapeHtml(t.description || "")}</div>
+              <div class="muted" style="margin-top:4px;">
+                ${t.time_limit_minutes ? `Таймер: ${t.time_limit_minutes} хв` : "Без таймера"} •
+                Спроб: ${finishedCount} / ${t.max_attempts || 1}
+                ${bestScore !== null ? ` • Найкращий бал: ${bestScore}` : ""}
+                ${reason ? ` • <span style="color:var(--warn)">${escapeHtml(reason)}</span>` : ""}
+              </div>
+            </div>
+            <button type="button" ${canStart ? "" : "disabled"} onclick="startTest(${t.id})">
+              Почати
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.startTest = async (testId) => {
+      clearStatus();
+      isSubmitting = false;
+      answersState = {};
+
+      const { data: test, error: tErr } = await sb
+        .from("tests")
+        .select("*")
+        .eq("id", testId)
+        .single();
+      if (tErr || !test) return showStatus(tErr?.message || "Тест недоступний.", "err");
+
+      const { data: questions, error: qErr } = await sb
+        .from("questions_v2")
+        .select("*")
+        .eq("test_id", testId)
+        .order("id", { ascending: true });
+      if (qErr) return showStatus(qErr.message, "err");
+      if (!questions?.length) return showStatus("У цьому тесті ще немає питань.", "err");
+
+      // Створюємо запис спроби у attempts_v2
+      const maxScore = questions.reduce((sum, q) => sum + Number(q.points || 1), 0);
+      const { data: attempt, error: attErr } = await sb
+        .from("attempts_v2")
+        .insert({
+          test_id: testId,
+          user_id: currentUser.id,
+          answers: {},
+          score: 0,
+          max_score: maxScore,
+          started_at: new Date().toISOString()
+        })
+        .select("id")
+        .single();
+
+      if (attErr) return showStatus(attErr.message, "err");
+
+      activeAttemptId = attempt.id;
+      activeTest = test;
+
+      activeQuestions = (test.shuffle_questions ? shuffleArray(questions) : [...questions]).map((q) => {
+        if (q.question_type === "short_text" || !Array.isArray(q.options)) {
+          return { ...q, _optMap: null };
+        }
+        const indexed = q.options.map((text, origIdx) => ({ text, origIdx }));
+        const ordered = test.shuffle_options ? shuffleArray(indexed) : indexed;
+        return { ...q, _orderedOptions: ordered };
+      });
+
+      $("testsSection").classList.add("hidden");
+      $("resultSection").classList.add("hidden");
+      $("runnerSection").classList.remove("hidden");
+
+      $("activeTestTitle").textContent = activeTest.title;
+      $("activeTestMeta").textContent = `Питань: ${activeQuestions.length} • Макс. балів: ${maxScore}`;
+
+      renderQuestions();
+      startTimer(activeTest.time_limit_minutes);
+    };
+
+    function renderQuestions() {
+      $("questionsContainer").innerHTML = activeQuestions.map((q, idx) => {
+        const typeLabel =
+          q.question_type === "single" ? "1 правильна" :
+          q.question_type === "multiple" ? "Кілька правильних" : "Коротка відповідь";
+
+        let inputHtml = "";
+        if (q.question_type === "single") {
+          inputHtml = (q._orderedOptions || []).map((opt) => `
+            <label class="opt-row">
+              <input type="radio" name="q_${q.id}" value="${opt.origIdx}" onchange="setSingleAnswer(${q.id}, ${opt.origIdx})" />
+              <span>${escapeHtml(opt.text)}</span>
+            </label>
+          `).join("");
+        } else if (q.question_type === "multiple") {
+          inputHtml = (q._orderedOptions || []).map((opt) => `
+            <label class="opt-row">
+              <input type="checkbox" value="${opt.origIdx}" onchange="setMultipleAnswer(${q.id})" />
+              <span>${escapeHtml(opt.text)}</span>
+            </label>
+          `).join("");
+        } else {
+          inputHtml = `
+            <input type="text" placeholder="Введіть відповідь" oninput="setShortAnswer(${q.id}, this.value)" />
+          `;
+        }
+
+        return `
+          <div class="q-card">
+            <div class="q-meta">
+              <span class="badge">Питання ${idx + 1}</span>
+              <span class="badge">${typeLabel}</span>
+              <span class="badge">${q.points || 1} бал(ів)</span>
+              ${q.topic ? `<span class="badge">${escapeHtml(q.topic)}</span>` : ""}
+            </div>
+            <div style="font-size:16px; font-weight:600; margin-bottom:8px;">${escapeHtml(q.question_text)}</div>
+            ${q.image_url ? `<img class="q-img" src="${escapeHtml(q.image_url)}" alt="Зображення до питання" />` : ""}
+            ${inputHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    window.setSingleAnswer = (qId, origIdx) => {
+      answersState[qId] = origIdx;
+    };
+
+    window.setMultipleAnswer = (qId) => {
+      const checked = [...document.querySelectorAll(`input[type="checkbox"][onchange*="setMultipleAnswer(${qId})"]:checked`)]
+        .map((el) => Number(el.value));
+      answersState[qId] = checked;
+    };
+
+    window.setShortAnswer = (qId, val) => {
+      answersState[qId] = val;
+    };
+
+    function startTimer(minutes) {
+      stopTimer();
+      if (!minutes || minutes <= 0) {
+        $("timerDisplay").classList.add("hidden");
+        return;
+      }
+      let remaining = Math.floor(minutes * 60);
+      $("timerDisplay").classList.remove("hidden");
+
+      const tick = () => {
+        const m = String(Math.floor(remaining / 60)).padStart(2, "0");
+        const s = String(remaining % 60).padStart(2, "0");
+        $("timerDisplay").textContent = `${m}:${s}`;
+        if (remaining <= 0) {
+          stopTimer();
+          showStatus("Час вичерпано — тест здається автоматично.", "err");
+          submitTest(true);
+        }
+        remaining -= 1;
+      };
+      tick();
+      timerInterval = setInterval(tick, 1000);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function gradeQuestion(q, userAns) {
+      const pts = Number(q.points || 1);
+      if (q.question_type === "single") {
+        const ok = Number(userAns) === Number(q.correct_answer);
+        return { earned: ok ? pts : 0, ok };
+      }
+      if (q.question_type === "multiple") {
+        const expected = Array.isArray(q.correct_answer) ? [...q.correct_answer].map(Number).sort((a, b) => a - b) : [];
+        const given = Array.isArray(userAns) ? [...userAns].map(Number).sort((a, b) => a - b) : [];
+        const ok = expected.length === given.length && expected.every((v, i) => v === given[i]);
+        return { earned: ok ? pts : 0, ok };
+      }
+      const ok = normalizeText(userAns) !== "" && normalizeText(userAns) === normalizeText(q.correct_answer);
+      return { earned: ok ? pts : 0, ok };
+    }
+
+    async function submitTest(auto = false) {
+      if (isSubmitting || !activeAttemptId) return;
+      isSubmitting = true;
+      $("submitTestBtn").disabled = true;
+      stopTimer();
+
+      let totalScore = 0;
+      let maxScore = 0;
+      const reviewItems = [];
+
+      for (const q of activeQuestions) {
+        const pts = Number(q.points || 1);
+        maxScore += pts;
+        const userAns = answersState[q.id];
+        const { earned, ok } = gradeQuestion(q, userAns);
+        totalScore += earned;
+
+        reviewItems.push({ q, userAns, earned, ok });
+      }
+
+      const { error } = await sb
+        .from("attempts_v2")
+        .update({
+          answers: answersState,
+          score: totalScore,
+          max_score: maxScore,
+          finished_at: new Date().toISOString()
+        })
+        .eq("id", activeAttemptId);
+
+      if (error) {
+        isSubmitting = false;
+        $("submitTestBtn").disabled = false;
+        return showStatus(`Помилка збереження результату: ${error.message}`, "err");
+      }
+
+      $("runnerSection").classList.add("hidden");
+      $("resultSection").classList.remove("hidden");
+      $("resultSummary").textContent = `${auto ? "Автоздача: " : ""}Ваш результат: ${totalScore} / ${maxScore} балів`;
+
+      if (activeTest.show_answers_after) {
+        $("reviewContainer").innerHTML = reviewItems.map(({ q, userAns, earned, ok }, i) => `
+          <div class="q-card ${ok ? "review-ok" : "review-err"}">
+            <strong>${i + 1}. ${escapeHtml(q.question_text)}</strong>
+            <div class="muted">Бали: ${earned} / ${q.points || 1}</div>
+            <div class="muted">Ваша відповідь: <code>${escapeHtml(JSON.stringify(userAns ?? ""))}</code></div>
+            <div class="muted">Правильна відповідь: <code>${escapeHtml(JSON.stringify(q.correct_answer))}</code></div>
+            ${q.explanation ? `<div style="margin-top:6px;">${escapeHtml(q.explanation)}</div>` : ""}
+          </div>
+        `).join("");
+      } else {
+        $("reviewContainer").innerHTML = `<p class="muted">Перегляд правильних відповідей для цього тесту вимкнено викладачем.</p>`;
+      }
+
+      activeAttemptId = null;
+    }
+
+    $("submitTestBtn").addEventListener("click", () => submitTest(false));
+
+    $("backToTestsBtn").addEventListener("click", async () => {
+      $("resultSection").classList.add("hidden");
+      $("testsSection").classList.remove("hidden");
+      await loadAssignedTests();
+    });
+
+    checkSession();
+  </script>
+</body>
+</html>
